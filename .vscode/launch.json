@@ -1,0 +1,64 @@
+{
+    "configurations": [
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:video-studio-mlx}/swift",
+            "name": "Debug vsm-server (swift)",
+            "target": "vsm-server",
+            "configuration": "debug",
+            "preLaunchTask": "swift: Build Debug vsm-server (swift)"
+        },
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:video-studio-mlx}/swift",
+            "name": "Release vsm-server (swift)",
+            "target": "vsm-server",
+            "configuration": "release",
+            "preLaunchTask": "swift: Build Release vsm-server (swift)"
+        },
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:video-studio-mlx}/swift",
+            "name": "Debug vsm-monitor (swift)",
+            "target": "vsm-monitor",
+            "configuration": "debug",
+            "preLaunchTask": "swift: Build Debug vsm-monitor (swift)"
+        },
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:video-studio-mlx}/swift",
+            "name": "Release vsm-monitor (swift)",
+            "target": "vsm-monitor",
+            "configuration": "release",
+            "preLaunchTask": "swift: Build Release vsm-monitor (swift)"
+        },
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:video-studio-mlx}/swift",
+            "name": "Debug VSMDebug (swift)",
+            "target": "VSMDebug",
+            "configuration": "debug",
+            "preLaunchTask": "swift: Build Debug VSMDebug (swift)"
+        },
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:video-studio-mlx}/swift",
+            "name": "Release VSMDebug (swift)",
+            "target": "VSMDebug",
+            "configuration": "release",
+            "preLaunchTask": "swift: Build Release VSMDebug (swift)"
+        }
+    ]
+}
