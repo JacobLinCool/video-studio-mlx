@@ -138,6 +138,7 @@ class SpeechRequest(BaseModel):
         None, description='"ref:<path>" clones a voice; anything else is an instruct description'
     )
     instructions: str | None = None
+    duration_s: float | None = Field(None, description="Force total duration (seconds)")
     speed: float = 1.0
     response_format: str = Field("wav", description="wav | mp3 | flac")
     ref_text: str | None = Field(None, description="Transcript for ref: voice cloning")
@@ -169,6 +170,7 @@ def openai_speech(req: SpeechRequest):
         instruct=instruct,
         ref_audio=ref_audio,
         ref_text=ref_text,
+        duration_s=req.duration_s,
         speed=req.speed,
     )
     wav_path = Path(result["path"])

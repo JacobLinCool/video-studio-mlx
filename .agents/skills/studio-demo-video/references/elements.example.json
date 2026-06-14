@@ -1,0 +1,149 @@
+{
+  "_note": "EXAMPLE map for the Video Studio MLX app only (the worked example). Your target app has its own views/elements \u2014 build its own map. Rects are FOOTAGE pixels (2560x1640) = (global_logical-60)*2, window at (60,60,1280,820). The compositor points focus at the element a narration phrase names.",
+  "sidebar": {
+    "speech": [
+      16,
+      142,
+      440,
+      64
+    ],
+    "transcribe": [
+      16,
+      270,
+      440,
+      64
+    ],
+    "align": [
+      16,
+      334,
+      440,
+      64
+    ],
+    "denoise": [
+      16,
+      398,
+      440,
+      64
+    ],
+    "activity": [
+      16,
+      526,
+      440,
+      64
+    ]
+  },
+  "speech": {
+    "script": [
+      815,
+      205,
+      1395,
+      218
+    ],
+    "voice": [
+      1850,
+      548,
+      360,
+      60
+    ],
+    "speed": [
+      770,
+      1150,
+      1560,
+      64
+    ],
+    "generate": [
+      2282,
+      1556,
+      238,
+      56
+    ]
+  },
+  "reference": {
+    "voice": [
+      1850,
+      548,
+      360,
+      60
+    ],
+    "ref_audio": [
+      770,
+      626,
+      1560,
+      72
+    ],
+    "ref_text": [
+      770,
+      718,
+      1560,
+      180
+    ],
+    "generate": [
+      2282,
+      1556,
+      238,
+      56
+    ]
+  },
+  "transcribe": {
+    "audio": [
+      770,
+      200,
+      1560,
+      72
+    ],
+    "language": [
+      770,
+      280,
+      1560,
+      64
+    ],
+    "context": [
+      770,
+      354,
+      1560,
+      64
+    ],
+    "transcript": [
+      780,
+      540,
+      1540,
+      320
+    ]
+  },
+  "align": {
+    "list": [
+      820,
+      360,
+      1500,
+      1040
+    ]
+  },
+  "denoise": {
+    "audio": [
+      770,
+      200,
+      1560,
+      72
+    ],
+    "result": [
+      780,
+      460,
+      1540,
+      110
+    ],
+    "denoise": [
+      2294,
+      1554,
+      224,
+      58
+    ]
+  },
+  "activity": {
+    "top": [
+      540,
+      120,
+      1980,
+      170
+    ]
+  }
+}

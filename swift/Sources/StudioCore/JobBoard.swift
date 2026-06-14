@@ -1,7 +1,8 @@
 import Foundation
 
 public enum JobKind: String, Codable, Sendable {
-    case tts, asr, align
+    case tts, asr, align, denoise
+    case studioTTS = "studio_tts"
 }
 
 public enum JobStatus: String, Codable, Sendable {

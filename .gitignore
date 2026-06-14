@@ -183,3 +183,5 @@ cython_debug/
 vendor/
 output/
 swift/.build/
+demo/
+.DS_Store

@@ -3,10 +3,10 @@ import PackageDescription
 
 let package = Package(
     name: "VideoStudio",
-    platforms: [.macOS(.v15)],
+    platforms: [.macOS(.v26)],
     products: [
         .executable(name: "vsm-server", targets: ["VSMServer"]),
-        .executable(name: "vsm-monitor", targets: ["MonitorApp"]),
+        .executable(name: "video-studio-mlx", targets: ["MonitorApp"]),
         .library(name: "StudioCore", targets: ["StudioCore"]),
         .library(name: "AudioEngine", targets: ["AudioEngine"]),
         .library(name: "APIServer", targets: ["APIServer"]),
@@ -17,7 +17,7 @@ let package = Package(
         .package(url: "https://github.com/apple/swift-argument-parser.git", from: "1.5.0"),
     ],
     targets: [
-        // Shared DTOs + job tracking, no MLX dependency (also used by the monitor app)
+        // Shared DTOs + job tracking, no MLX dependency (also used by the macOS app)
         .target(name: "StudioCore"),
         .target(
             name: "AudioEngine",
@@ -26,6 +26,7 @@ let package = Package(
                 .product(name: "MLXAudioCore", package: "mlx-audio-swift"),
                 .product(name: "MLXAudioTTS", package: "mlx-audio-swift"),
                 .product(name: "MLXAudioSTT", package: "mlx-audio-swift"),
+                .product(name: "MLXAudioSTS", package: "mlx-audio-swift"),
             ]
         ),
         .target(

@@ -1,0 +1,64 @@
+{
+  "_comment": "Generic template — copy to <work>/storyboard.json and edit for YOUR target app/site. 'view'/'element' names, captions, and footage are whatever your product has; 'elements.json' is the rect map you build for it. The only fixed dependency is the Studio API for narration (see references/studio-api.md). A concrete worked example (the Video Studio MLX app) is in references/video-studio-mlx-app.md + elements.example.json.",
+
+  "server": "http://127.0.0.1:8100",
+  "output_dir": "demo",
+  "final_name": "demo.mp4",
+  "ref_audio": "/abs/path/to/voice/ref.wav",
+  "ref_text": "Exact transcript of the reference clip, confirmed via /asr.",
+  "language": "English",
+  "max_word_error_rate": 0.2,
+  "max_attempts": 4,
+
+  "fps": 30,
+  "width": 1920,
+  "height": 1080,
+  "app": { "x": 273, "y": 70, "w": 1374, "h": 880 },
+  "elements": "elements.json",
+  "focus_zoom": 1.7,
+  "xfade": 0.6,
+  "lead": 0.8,
+  "pad_step": 2.0,
+  "pad_hero": 3.4,
+
+  "scenes": [
+    {
+      "name": "s1",
+      "narration": "Introducing the product. One clear sentence of positioning.",
+      "hero": { "title": "Product Name", "subtitle": "One-line tagline" },
+      "heroshot": "footage/scene1.mp4", "tin": 2.0
+    },
+    {
+      "_comment": "Narration-anchored focus: name elements in order; word it so each named thing is visible/unscrolled in the footage. Each focus plays when its phrase is spoken. zoom is auto-clamped to keep the target framed (wide target -> ring-only).",
+      "name": "s2",
+      "narration": "Start by typing a query. Browse the results, then run it.",
+      "caption": "Lower-third caption",
+      "src": "footage/scene2.mp4", "tin": 1.0, "pad": 2.6,
+      "view": "main",
+      "focus": [
+        { "say": "query",   "element": "search_field" },
+        { "say": "results", "element": "result_list", "ring": false },
+        { "say": "run",     "element": "primary_button", "zoom": 1.7 }
+      ]
+    },
+    {
+      "_comment": "focus_pan slides between targets at zoom (e.g. a sidebar tour). 'map:key' references a shared element map. occurrence picks the Nth match of a repeated phrase (default 0).",
+      "name": "s3",
+      "narration": "Everything lives in one place: home, library, and settings.",
+      "caption": "Tour",
+      "src": "footage/scene3.mp4", "tin": 0.6, "view": "main",
+      "focus_pan": true,
+      "focus": [
+        { "say": "home",     "element": "sidebar:home",     "zoom": 1.6 },
+        { "say": "library",  "element": "sidebar:library",  "zoom": 1.6 },
+        { "say": "settings", "element": "sidebar:settings", "zoom": 1.6 }
+      ]
+    },
+    {
+      "name": "s9",
+      "narration": "Closing pitch and the brand line.",
+      "hero": { "title": "Product Name", "subtitle": "Closing tagline" },
+      "heroshot": "footage/scene9.mp4", "tin": 2.0, "pad": 4.0
+    }
+  ]
+}

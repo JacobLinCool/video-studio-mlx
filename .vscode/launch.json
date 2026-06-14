@@ -59,6 +59,26 @@
             "target": "VSMDebug",
             "configuration": "release",
             "preLaunchTask": "swift: Build Release VSMDebug (swift)"
+        },
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:video-studio-mlx}/swift",
+            "name": "Debug video-studio-mlx (swift)",
+            "target": "video-studio-mlx",
+            "configuration": "debug",
+            "preLaunchTask": "swift: Build Debug video-studio-mlx (swift)"
+        },
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:video-studio-mlx}/swift",
+            "name": "Release video-studio-mlx (swift)",
+            "target": "video-studio-mlx",
+            "configuration": "release",
+            "preLaunchTask": "swift: Build Release video-studio-mlx (swift)"
         }
     ]
 }

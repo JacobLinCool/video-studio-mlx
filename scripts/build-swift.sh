@@ -18,4 +18,4 @@ if [ ! -f "$METALLIB" ]; then
     exit 0
 fi
 cp "$METALLIB" ".build/$CONFIG/mlx.metallib"
-echo "Build complete: swift/.build/$CONFIG/{vsm-server,vsm-monitor} (+ mlx.metallib)"
+echo "Build complete: swift/.build/$CONFIG/{vsm-server,video-studio-mlx} (+ mlx.metallib)"

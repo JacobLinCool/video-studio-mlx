@@ -11,8 +11,51 @@ struct VSMDebug: AsyncParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "vsm-debug",
         abstract: "Debug utilities for numerical parity with the Python reference",
-        subcommands: [DecodeCodes.self, Tokenize.self, ForwardParity.self, Generate.self]
+        subcommands: [DecodeCodes.self, Tokenize.self, ForwardParity.self, Generate.self, EncodeParity.self]
     )
+}
+
+/// Encode the reference audio saved by scripts/dump_encode_parity.py and
+/// compare the RVQ codes against the Python reference.
+struct EncodeParity: AsyncParsableCommand {
+    static let configuration = CommandConfiguration(commandName: "encode-parity")
+
+    @Option(help: "safetensors from scripts/dump_encode_parity.py")
+    var data: String
+
+    @Option(help: "Model repo or cache path for the tokenizer")
+    var model: String = "mlx-community/OmniVoice"
+
+    func run() async throws {
+        let arrays = try MLX.loadArrays(url: URL(fileURLWithPath: data))
+        guard let audio = arrays["audio_24k"], let pyCodes = arrays["codes"] else {
+            throw ValidationError("missing audio_24k / codes in \(data)")
+        }
+
+        let tokenizer = try await OmniVoiceAudioTokenizer.fromPretrained(repoID: model)
+        let swiftCodes = try tokenizer.encode(audio).transposed(1, 0)  // [T, 8]
+        swiftCodes.eval()
+        print("codes: swift \(swiftCodes.shape) vs python \(pyCodes.shape)")
+        guard swiftCodes.shape == pyCodes.shape else {
+            throw ValidationError("shape mismatch")
+        }
+
+        let eq = (swiftCodes .== pyCodes).asType(.float32)
+        let total = eq.mean().item(Float.self)
+        print(String(format: "token match: %.4f", total))
+        for c in 0..<swiftCodes.shape[1] {
+            let m = eq[0..., c].mean().item(Float.self)
+            print(String(format: "  codebook %d: %.4f", c, m))
+        }
+
+        if let save {
+            try MLX.save(arrays: ["codes": swiftCodes], url: URL(fileURLWithPath: save))
+            print("saved swift codes to \(save)")
+        }
+    }
+
+    @Option(help: "Optional path to save the Swift codes for analysis")
+    var save: String?
 }
 
 /// Tokenize text with the model's text tokenizer and print the ids

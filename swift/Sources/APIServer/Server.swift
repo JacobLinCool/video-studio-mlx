@@ -5,9 +5,23 @@ import NIOCore
 import StudioCore
 
 extension TTSResult: ResponseCodable {}
+extension TTSDurationEstimateResult: ResponseCodable {}
+extension StudioTTSResult: ResponseCodable {}
 extension ASRResult: ResponseCodable {}
+extension DenoiseResult: ResponseCodable {}
 extension AlignResult: ResponseCodable {}
 extension QueueSnapshot: ResponseCodable {}
+
+private func makeEventEncoder() -> JSONEncoder {
+    let encoder = JSONEncoder()
+    encoder.dateEncodingStrategy = .custom { date, encoder in
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        var container = encoder.singleValueContainer()
+        try container.encode(formatter.string(from: date))
+    }
+    return encoder
+}
 
 struct HealthResponse: ResponseCodable {
     var status: String
@@ -55,6 +69,7 @@ public func buildApplication(
                 "tts": config.ttsModel,
                 "asr": config.asrModel,
                 "align": config.alignModel,
+                "denoise": config.denoiseModel,
             ],
             loaded: await engine.loadedModels()
         )
@@ -66,11 +81,29 @@ public func buildApplication(
         return try await mapEngineError { try await engine.synthesize(jobID: jobID, body) }
     }
 
+    router.post("/studio/estimate") { request, context -> TTSDurationEstimateResult in
+        let body = try await request.decode(as: TTSDurationEstimateRequest.self, context: context)
+        return try await mapEngineError { try await engine.estimateDuration(body) }
+    }
+
+    router.post("/studio/tts") { request, context -> StudioTTSResult in
+        let body = try await request.decode(as: StudioTTSRequest.self, context: context)
+        let jobID = await board.create(kind: .studioTTS, detail: String(body.text.prefix(60)))
+        return try await mapEngineError { try await engine.synthesizeStudio(jobID: jobID, body) }
+    }
+
     router.post("/asr") { request, context -> ASRResult in
         let body = try await request.decode(as: ASRRequest.self, context: context)
         let jobID = await board.create(
             kind: .asr, detail: (body.audio as NSString).lastPathComponent)
         return try await mapEngineError { try await engine.transcribe(jobID: jobID, body) }
+    }
+
+    router.post("/denoise") { request, context -> DenoiseResult in
+        let body = try await request.decode(as: DenoiseRequest.self, context: context)
+        let jobID = await board.create(
+            kind: .denoise, detail: (body.audio as NSString).lastPathComponent)
+        return try await mapEngineError { try await engine.denoise(jobID: jobID, body) }
     }
 
     router.post("/align") { request, context -> AlignResult in
@@ -87,8 +120,7 @@ public func buildApplication(
     // Server-sent events: one JSON queue snapshot per update.
     router.get("/events") { _, _ -> Response in
         let stream = await board.updates()
-        let encoder = JSONEncoder()
-        encoder.dateEncodingStrategy = .iso8601
+        let encoder = makeEventEncoder()
         let body = ResponseBody { writer in
             for await snapshot in stream {
                 let json = String(data: try encoder.encode(snapshot), encoding: .utf8) ?? "{}"
