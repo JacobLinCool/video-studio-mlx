@@ -23,6 +23,20 @@
   "pad_step": 2.0,
   "pad_hero": 3.4,
 
+  "_audio_comment": "Optional music bed: `music` (path rel to work dir) is looped, sidechain-ducked under the VO, and the final mix is mastered to -16 LUFS. Omit `music` to ship VO-only (still loudnorm-mastered). Tunables: music_volume, music_fade_in/out, music_duck_weight (VO is fixed at 1.0), duck_threshold/ratio/attack/release.",
+  "music": "music/bed.mp3",
+  "music_volume": 0.18,
+  "music_duck_weight": 0.7,
+
+  "_grade_comment": "Shared finishing grade on every clip (color + S-curve + cool shadows + vignette + film grain + de-banding) so disparate captures read as one film. Set \"grade\": false to disable, or a block {strength, tint:[r,g,b], vignette, grain, deband}; strength scales all deltas.",
+  "grade": { "strength": 1.0 },
+
+  "_hero_comment": "Cinematic intro/outro (any scene with a `hero` block): eased ease-OUT Ken Burns push (hero_zoom) with a slow drift (hero_drift_x/y), staged title-then-subtitle fade-in (hero_title_st/d, hero_sub_st/d), and a frosted darkened backdrop plate behind the card (hero_backdrop + _blur/_alpha/_dark). hero_zoom_ease: \"out\" | \"linear\". All knobs are overridable; defaults are restrained.",
+  "hero_zoom": 0.10,
+  "hero_backdrop": true,
+
+  "_transition_comment": "Per-scene `transition` is the xfade INTO that scene (default \"fade\", T = `xfade`); `xfade_dur` overrides duration. Allowed: fade, dissolve, fadeblack, fadewhite, smoothleft/right/up/down, wipeleft/right, slideleft/right, zoomin. Match direction to on-screen navigation; fadeblack reads well into a hero/outro.",
+
   "scenes": [
     {
       "name": "s1",
@@ -36,6 +50,7 @@
       "narration": "Start by typing a query. Browse the results, then run it.",
       "caption": "Lower-third caption",
       "src": "footage/scene2.mp4", "tin": 1.0, "pad": 2.6,
+      "transition": "dissolve",
       "view": "main",
       "focus": [
         { "say": "query",   "element": "search_field" },
@@ -60,7 +75,8 @@
       "name": "s9",
       "narration": "Closing pitch and the brand line.",
       "hero": { "title": "Product Name", "subtitle": "Closing tagline" },
-      "heroshot": "footage/scene9.mp4", "tin": 2.0, "pad": 4.0
+      "heroshot": "footage/scene9.mp4", "tin": 2.0, "pad": 4.0,
+      "transition": "fadeblack"
     }
   ]
 }

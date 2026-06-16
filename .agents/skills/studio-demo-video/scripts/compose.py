@@ -56,6 +56,27 @@ class Composer:
         # (footage px/s), floored at focus_move_min so tiny moves still ease.
         self.focus_pan_speed = c.get("focus_pan_speed", 1900.0)
         self.focus_move_min = c.get("focus_move_min", 0.4)
+        # hero (intro/outro) cinematic treatment — eased+drifting Ken Burns,
+        # staged title build-on, optional frosted backdrop plate.
+        self.hero_zoom = c.get("hero_zoom", 0.10)
+        self.hero_zoom_ease = c.get("hero_zoom_ease", "out")   # "out" | "linear"
+        self.hero_drift_x = c.get("hero_drift_x", 0.05)
+        self.hero_drift_y = c.get("hero_drift_y", 0.03)
+        self.hero_title_st = c.get("hero_title_st", 0.4)
+        self.hero_title_d = c.get("hero_title_d", 0.6)
+        self.hero_sub_st = c.get("hero_sub_st", 1.2)
+        self.hero_sub_d = c.get("hero_sub_d", 0.6)
+        self.hero_backdrop = c.get("hero_backdrop", True)
+        self.hero_backdrop_blur = c.get("hero_backdrop_blur", 48)
+        self.hero_backdrop_alpha = c.get("hero_backdrop_alpha", 0.45)
+        self.hero_backdrop_dark = c.get("hero_backdrop_dark", 0.25)
+        # shared finishing grade (color + vignette + grain + deband); set
+        # "grade": false to disable, or pass a dict to tune it.
+        g = c.get("grade", True)
+        if g is False or (isinstance(g, dict) and not g.get("enabled", True)):
+            self.grade_str = None
+        else:
+            self.grade_str = self._build_grade(g if isinstance(g, dict) else {})
 
     def p(self, *a):  # path relative to work dir
         return os.path.join(self.work, *a)
@@ -100,7 +121,9 @@ class Composer:
         d.text((cx, cy-2), text, font=f, fill=(245, 246, 250, 255), anchor="mm")
         img.save(out)
 
-    def hero_caption(self, title, subtitle, out):
+    def hero_caption(self, title, subtitle, out_title, out_sub):
+        """Two PNGs so the lockup builds on: scrim+title first, then a
+        transparent subtitle faded in later (see build_clip hero branch)."""
         W, H = self.W, self.H
         img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
         scrim = Image.new("L", (W, H), 0); sp = scrim.load()
@@ -110,10 +133,13 @@ class Composer:
                 for x in range(W):
                     sp[x, y] = v
         img = Image.composite(Image.new("RGBA", (W, H), (4, 5, 9, 255)), img, scrim)
-        d = ImageDraw.Draw(img)
-        d.text((W//2, int(H*0.795)), title, font=font(94, bold=True), fill=(255, 255, 255, 255), anchor="mm")
-        d.text((W//2, int(H*0.876)), subtitle, font=font(40), fill=(176, 182, 200, 255), anchor="mm")
-        img.save(out)
+        ImageDraw.Draw(img).text((W//2, int(H*0.795)), title, font=font(94, bold=True),
+                                 fill=(255, 255, 255, 255), anchor="mm")
+        img.save(out_title)
+        sub = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        ImageDraw.Draw(sub).text((W//2, int(H*0.876)), subtitle, font=font(40),
+                                 fill=(176, 182, 200, 255), anchor="mm")
+        sub.save(out_sub)
 
     # ---- effects helpers ----
     def probe_size(self, path):
@@ -151,6 +177,59 @@ class Composer:
         y = f"max(0\\,min(ih-ih/zoom\\,{cy}-(ih/zoom)/2))"
         return (f"zoompan=z='{z}':x='{x}':y='{y}':d=1:s={self.AW}x{self.AH}:fps={self.FPS}")
 
+    # ---- finishing grade + shared clip tail ----
+    def _build_grade(self, g):
+        """One restrained grade (color + S-curve + cool shadows + vignette +
+        deband + light grain) applied to every clip so disparate captures read
+        as one directed film. Returns a comma-joined filter string, no labels."""
+        s = float(g.get("strength", 1.0))
+        con, sat, gam = 1.0 + 0.06 * s, 1.0 + 0.06 * s, 1.0 - 0.02 * s
+        lo, hi = 0.25 - 0.03 * s, 0.75 + 0.03 * s
+        curve = f"0/0 0.25/{lo:.3f} 0.5/0.5 0.75/{hi:.3f} 1/1"
+        rs, gs, bs = -0.02 * s, 0.0, 0.04 * s
+        parts = [
+            f"eq=contrast={con:.3f}:saturation={sat:.3f}:gamma={gam:.3f}",
+            f"curves=master='{curve}'",
+        ]
+        cb = f"colorbalance=rs={rs:.3f}:gs={gs:.3f}:bs={bs:.3f}"
+        tint = g.get("tint")
+        if tint:                       # optional brand tint -> midtone push
+            rm, gm, bm = float(tint[0]) * s, float(tint[1]) * s, float(tint[2]) * s
+            cb += f":rm={rm:.3f}:gm={gm:.3f}:bm={bm:.3f}"
+        parts.append(cb)
+        if g.get("vignette", True):
+            parts.append("vignette=PI/5")
+        if g.get("deband", True):
+            parts.append("gradfun=0.7:16")
+        if g.get("grain", True):
+            # frozen (allf=u, not temporal) + low amount: dithers banding without
+            # reading as compression noise on flat UI/stage or blowing up bitrate.
+            amt = int(g["grain"]) if isinstance(g.get("grain"), (int, float)) else int(round(4 * s))
+            parts.append(f"noise=alls={max(0, amt)}:allf=u")
+        return ",".join(parts)
+
+    def _finish(self, d, fade_in=True, fade_out=True):
+        """Shared clip tail from label [m]: optional grade, then fade + yuv420p.
+        Interior seams suppress the black fades (the xfade covers them); only the
+        first clip fades in from black and the last fades out to black."""
+        head = f"[m]{self.grade_str}[g];[g]" if self.grade_str else "[m]"
+        fades = []
+        if fade_in:
+            fades.append("fade=t=in:st=0:d=0.4")
+        if fade_out:
+            fades.append(f"fade=t=out:st={d-0.4:.3f}:d=0.4")
+        chain = (",".join(fades) + ",") if fades else ""
+        return f"{head}{chain}format=yuv420p[v]"
+
+    def _transition(self, sc):
+        """Validate a scene's xfade transition against the tasteful allowlist."""
+        tr = sc.get("transition", "fade")
+        if tr not in self.XFADE_ALLOW:
+            print(f"  [xfade] transition '{tr}' not in allowlist for scene "
+                  f"'{sc.get('name')}' — falling back to fade")
+            tr = "fade"
+        return tr
+
     # ---- narration-anchored focus ----
     @staticmethod
     def _toks(words):
@@ -181,6 +260,10 @@ class Composer:
     RING_PAD = 18
     FIT_MARGIN = 110
     ZOOM_FLOOR = 1.25   # below this effective zoom, don't zoom (ring-only)
+    # tasteful xfade transitions; anything else falls back to fade (see _transition)
+    XFADE_ALLOW = {"fade", "dissolve", "fadeblack", "fadewhite", "smoothleft",
+                   "smoothright", "smoothup", "smoothdown", "wipeleft", "wiperight",
+                   "slideleft", "slideright", "zoomin"}
 
     def fit_zoom(self, requested, rect, sw, sh):
         """Clamp zoom so the (ringed) element stays fully framed; if that leaves
@@ -292,12 +375,15 @@ class Composer:
         return f"zoompan=z='{z}':x='{x}':y='{y}':d=1:s={self.AW}x{self.AH}:fps={self.FPS}"
 
     # ---- per-scene normalized clip ----
-    def build_clip(self, sc):
+    def build_clip(self, sc, fade_in=True, fade_out=True):
         name, d = sc["name"], self.dur(sc)
-        cap = os.path.join(self.tmp, f"cap_{name}.png")
-        if "hero" in sc:
-            self.hero_caption(sc["hero"]["title"], sc["hero"]["subtitle"], cap)
+        is_hero = "hero" in sc
+        if is_hero:
+            cap_title = os.path.join(self.tmp, f"cap_{name}_title.png")
+            cap_sub = os.path.join(self.tmp, f"cap_{name}_sub.png")
+            self.hero_caption(sc["hero"]["title"], sc["hero"]["subtitle"], cap_title, cap_sub)
         else:
+            cap = os.path.join(self.tmp, f"cap_{name}.png")
             self.lower_third(sc["caption"], cap)
         out = os.path.join(self.tmp, f"clip_{name}.mp4")
         nframes = int(round(d * self.FPS))
@@ -307,14 +393,33 @@ class Composer:
             effects = track_to_effects(json.load(open(self.p(sc["track"]))))
         inputs = ["-loop", "1", "-t", f"{d}", "-i", self.stage]   # input 0 = stage
         fc = f"[0:v]scale={self.W}:{self.H},setsar=1[bg];"
+        bg_label = "bg"
 
-        if "hero" in sc:                                          # input 1 = still
+        if is_hero:                                               # input 1 = still
             still = os.path.join(self.tmp, f"still_{name}.png")
             subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", str(sc.get("tin", 2.0)),
                             "-i", self.p(sc["heroshot"]), "-vframes", "1", still], check=True)
             inputs += ["-loop", "1", "-t", f"{d}", "-i", still]
-            fc += (f"[1:v]scale=2748:1760,setsar=1,zoompan=z='min(1+0.07*on/{nframes},1.07)':"
-                   f"d={nframes}:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':"
+            u = f"on/{nframes}"
+            if self.hero_zoom_ease == "out":     # ease-out: decelerate into the reveal
+                z = f"1+{self.hero_zoom}*(1-pow(1-{u}\\,3))"
+            else:
+                z = f"1+{self.hero_zoom}*{u}"
+            x = f"(iw-iw/zoom)*(0.5+{self.hero_drift_x}*{u})"
+            y = f"(ih-ih/zoom)*(0.5-{self.hero_drift_y}*{u})"
+            cam_src = "1:v"
+            if self.hero_backdrop:               # frosted, darkened plate behind the card
+                fc += "[1:v]split[hs][hp];"
+                fc += (f"[hp]scale={self.W}:{self.H}:force_original_aspect_ratio=increase,"
+                       f"crop={self.W}:{self.H},gblur=sigma={self.hero_backdrop_blur},"
+                       f"eq=brightness=-{self.hero_backdrop_dark}:saturation=0.6,setsar=1,"
+                       f"format=yuva420p,colorchannelmixer=aa={self.hero_backdrop_alpha}[plate];"
+                       "[bg][plate]overlay=0:0[bgp];")
+                cam_src = "hs"
+                bg_label = "bgp"
+            fc += (f"[{cam_src}]scale=2748:1760:force_original_aspect_ratio=increase,"
+                   f"crop=2748:1760,setsar=1,"
+                   f"zoompan=z='{z}':d={nframes}:x='{x}':y='{y}':"
                    f"s={self.AW}x{self.AH}:fps={self.FPS}[app];")
         elif "focus" in sc:                                       # narration-anchored focus
             sw, sh = self.probe_size(self.p(sc["src"]))
@@ -367,13 +472,24 @@ class Composer:
             inputs += ["-ss", f"{sc.get('tin',1.0)}", "-t", f"{d}", "-i", self.p(sc["src"])]
             fc += f"[1:v]scale={self.AW}:{self.AH},setsar=1[app];"
 
-        inputs += ["-loop", "1", "-t", f"{d}", "-i", cap]
-        ci = inputs.count("-i") - 1                     # caption is the last input
-        fc += (f"[bg][app]overlay={self.AX}:{self.AY}[a];"
-               f"[{ci}:v]format=yuva420p,fade=t=in:st=0.3:d=0.5:alpha=1,"
-               f"fade=t=out:st={d-0.7:.3f}:d=0.5:alpha=1[cap];"
-               f"[a][cap]overlay=0:0[m];"
-               f"[m]fade=t=in:st=0:d=0.4,fade=t=out:st={d-0.4:.3f}:d=0.4,format=yuv420p[v]")
+        if is_hero:
+            inputs += ["-loop", "1", "-t", f"{d}", "-i", cap_title]
+            inputs += ["-loop", "1", "-t", f"{d}", "-i", cap_sub]
+            ti = inputs.count("-i") - 2     # title input index
+            si = ti + 1                     # subtitle input index
+            fc += (f"[{bg_label}][app]overlay={self.AX}:{self.AY}[a];"
+                   f"[{ti}:v]format=yuva420p,fade=t=in:st={self.hero_title_st:.2f}:d={self.hero_title_d:.2f}:alpha=1[ttl];"
+                   f"[a][ttl]overlay=0:0[a1];"
+                   f"[{si}:v]format=yuva420p,fade=t=in:st={self.hero_sub_st:.2f}:d={self.hero_sub_d:.2f}:alpha=1[sub];"
+                   f"[a1][sub]overlay=0:0[m];")
+        else:
+            inputs += ["-loop", "1", "-t", f"{d}", "-i", cap]
+            ci = inputs.count("-i") - 1                     # caption is the last input
+            fc += (f"[{bg_label}][app]overlay={self.AX}:{self.AY}[a];"
+                   f"[{ci}:v]format=yuva420p,fade=t=in:st=0.3:d=0.5:alpha=1,"
+                   f"fade=t=out:st={d-0.7:.3f}:d=0.5:alpha=1[cap];"
+                   f"[a][cap]overlay=0:0[m];")
+        fc += self._finish(d, fade_in, fade_out)
         subprocess.run(["ffmpeg", "-y", "-loglevel", "error", *inputs,
                         "-filter_complex", fc, "-map", "[v]", "-r", str(self.FPS),
                         "-t", f"{d}", "-pix_fmt", "yuv420p", "-c:v", "libx264",
@@ -384,22 +500,48 @@ class Composer:
         scenes = self.cfg["scenes"]
         ds = [self.dur(sc) for sc in scenes]
         clips = [os.path.join(self.tmp, f"clip_{sc['name']}.mp4") for sc in scenes]
-        starts = [0.0] + [sum(ds[:i]) - i*self.T for i in range(1, len(ds))]
+        # per-transition durations/names (the transition INTO scene i), clamped so an
+        # xfade can't exceed either adjacent clip; offsets recomputed for variable durs.
+        tdur, trans = [0.0], [None]
+        for i in range(1, len(scenes)):
+            xd = float(scenes[i].get("xfade_dur", self.T))
+            clamped = max(0.1, min(xd, min(ds[i-1], ds[i]) - 0.1))
+            if abs(clamped - xd) > 1e-6:
+                print(f"  [xfade] {xd:.2f}s clamped to {clamped:.2f}s into "
+                      f"'{scenes[i].get('name')}' (adjacent clip too short)")
+            tdur.append(clamped)
+            trans.append(self._transition(scenes[i]))
+        starts = [0.0]
+        for i in range(1, len(ds)):
+            starts.append(starts[i-1] + ds[i-1] - tdur[i])
         inputs = []
         for c in clips:
             inputs += ["-i", c]
         fc, prev = "", "0:v"
         for i in range(1, len(clips)):
-            fc += f"[{prev}][{i}:v]xfade=transition=fade:duration={self.T}:offset={starts[i]:.3f}[x{i}];"
+            fc += (f"[{prev}][{i}:v]xfade=transition={trans[i]}:"
+                   f"duration={tdur[i]:.3f}:offset={starts[i]:.3f}[x{i}];")
             prev = f"x{i}"
         fc = fc.rstrip(";")
         video = os.path.join(self.tmp, "video_only.mp4")
-        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", *inputs, "-filter_complex", fc,
-                        "-map", f"[{prev}]", "-r", str(self.FPS), "-pix_fmt", "yuv420p",
-                        "-c:v", "libx264", "-crf", "18", "-preset", "medium", video], check=True)
+        # single-scene storyboards have no xfade graph: map the lone input directly.
+        vcmd = ["ffmpeg", "-y", "-loglevel", "error", *inputs]
+        vcmd += (["-filter_complex", fc, "-map", f"[{prev}]"] if fc else ["-map", "0:v"])
+        vcmd += ["-r", str(self.FPS), "-pix_fmt", "yuv420p",
+                 "-c:v", "libx264", "-crf", "18", "-preset", "medium", video]
+        subprocess.run(vcmd, check=True)
         total = starts[-1] + ds[-1]
 
-        # narration timeline
+        # narration timeline (+ optional music bed ducked under the VO, mastered loudness)
+        music = self.cfg.get("music")
+        mvol = self.cfg.get("music_volume", 0.18)
+        mfi = self.cfg.get("music_fade_in", 1.5)
+        mfo = self.cfg.get("music_fade_out", 2.0)
+        mdw = self.cfg.get("music_duck_weight", 0.7)
+        dth = self.cfg.get("duck_threshold", 0.05)
+        drt = self.cfg.get("duck_ratio", 8)
+        dat = self.cfg.get("duck_attack", 20)
+        drl = self.cfg.get("duck_release", 300)
         ninputs, afc, labels = [], "", []
         for i, sc in enumerate(scenes):
             m = self.manifest.get(sc["name"])
@@ -411,7 +553,24 @@ class Composer:
             afc += f"[{j}:a]aresample=48000,adelay={delay}|{delay}[a{j}];"
             labels.append(f"[a{j}]")
         afc += "".join(labels) + f"amix=inputs={len(labels)}:normalize=0:dropout_transition=0,"
-        afc += f"apad,atrim=0:{total:.3f},afade=t=out:st={total-0.6:.3f}:d=0.6[a]"
+        afc += f"apad,atrim=0:{total:.3f},afade=t=out:st={total-0.6:.3f}:d=0.6"
+        if music:
+            mi = len(labels)                       # music = last input, after all VO
+            # force stereo through the duck + final mix so a stereo bed keeps its
+            # width (amix follows the narrowest input; mono VO would collapse it).
+            afc += ("[vo];[vo]asplit=2[vo_a][vo_b];"
+                    "[vo_a]aformat=channel_layouts=stereo[vo_play];"
+                    "[vo_b]aformat=channel_layouts=stereo[vo_key];")
+            afc += (f"[{mi}:a]aresample=48000,aformat=channel_layouts=stereo,atrim=0:{total:.3f},"
+                    f"volume={mvol},afade=t=in:st=0:d={mfi},"
+                    f"afade=t=out:st={max(0.0, total-mfo):.3f}:d={mfo}[music];")
+            afc += (f"[music][vo_key]sidechaincompress=threshold={dth}:ratio={drt}:"
+                    f"attack={dat}:release={drl}:makeup=1[duck];")
+            afc += (f"[vo_play][duck]amix=inputs=2:weights=1 {mdw}:normalize=0:dropout_transition=0,"
+                    f"loudnorm=I=-16:TP=-1.5:LRA=11,aresample=48000[a]")
+            ninputs += ["-stream_loop", "-1", "-i", self.p(music)]
+        else:
+            afc += ",loudnorm=I=-16:TP=-1.5:LRA=11,aresample=48000[a]"
         audio = os.path.join(self.tmp, "narration_track.m4a")
         subprocess.run(["ffmpeg", "-y", "-loglevel", "error", *ninputs, "-filter_complex", afc,
                         "-map", "[a]", "-c:a", "aac", "-b:a", "192k", audio], check=True)
@@ -435,9 +594,10 @@ def main():
             if sc["name"] in rest:
                 print("clip", sc["name"], co.build_clip(sc))
         return
-    for sc in co.cfg["scenes"]:
+    scenes = co.cfg["scenes"]
+    for i, sc in enumerate(scenes):
         print("building", sc["name"], "...")
-        co.build_clip(sc)
+        co.build_clip(sc, fade_in=(i == 0), fade_out=(i == len(scenes) - 1))
     final, starts, total = co.assemble()
     print(f"FINAL: {final} ({total:.2f}s)")
     print("scene starts:", [round(s, 2) for s in starts])

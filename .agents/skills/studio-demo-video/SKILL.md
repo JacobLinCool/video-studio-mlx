@@ -145,9 +145,16 @@ specifics as illustrative; your target will have its own.
 Config-driven, target-agnostic. Each scene becomes a normalized 1080p clip:
 footage scaled into a framed card on a dark gradient stage (soft shadow), a Pillow
 caption (lower-third pill for steps, big title+subtitle scrim for hero), clip +
-caption fades. Hero scenes use a `zoompan` slow-zoom on a still. Clips chain with
-`xfade`; narration is `adelay`-ed onto the master timeline and `amix`-ed
-(`normalize=0`).
+caption fades, then a shared **finishing grade** (color + S-curve + cool shadows +
+vignette + film grain + de-banding) so disparate captures read as one directed film
+(`"grade": false` disables it, or pass a block to tune `strength`/`tint`). Hero
+scenes get a **cinematic** treatment: an eased (ease-out) drifting Ken Burns push on
+the still, a frosted darkened backdrop plate behind the card, and a staged
+title-then-subtitle fade-in. Clips chain with per-scene `xfade` transitions (default
+`fade`; set `transition`/`xfade_dur` per scene — fadeblack reads well into a hero).
+Audio: narration is `adelay`-ed onto the master timeline and `amix`-ed
+(`normalize=0`); an optional `music` bed is sidechain-**ducked** under the VO and the
+final mix is **loudnorm**-mastered to −16 LUFS (VO-only is still mastered).
 
 ### Focus effects — narration-anchored (zoom + ring follow the words)
 
@@ -214,9 +221,13 @@ to demo any product. The footage must actually show the named element
 ### Timeline math (keep video and audio consistent)
 
 - scene duration `d_i = narration_i + pad_i` (`pad` ≈ 2 step / 3.4 hero).
-- scene start on master `start_i = Σ d_(<i) − i·T` (T = xfade seconds).
+- scene start on master is accumulated per transition: `start_0 = 0`,
+  `start_i = start_(i−1) + d_(i−1) − T_i`, where `T_i` is the xfade duration INTO
+  scene `i` (per-scene `xfade_dur`, default `xfade`; clamped below both adjacent
+  clips). With every `T_i = T` this reduces to `Σ d_(<i) − i·T`.
 - place narration `i` at `start_i + lead` (lead ≈ 0.8, after the incoming
-  crossfade). Ensure `tin_i + d_i ≤` source clip length.
+  crossfade) — the same recomputed `start_i`, so audio stays synced. Ensure
+  `tin_i + d_i ≤` source clip length.
 
 ## Verification (you can't watch/listen)
 
