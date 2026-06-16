@@ -29,7 +29,12 @@ ASR on slices of the finished file. Build everything so it can be checked this w
    and (per scene) which elements the narration names so focus can point at them.
    Aim ~2.1 words/sec (≈170 words ≈ 80s). Copy `references/storyboard.example.json`
    to `<work>/storyboard.json`. Word the narration so each named element is
-   actually **visible and in order** in that scene's footage.
+   actually **visible and in order** in that scene's footage. **Write for the
+   ear**: spell words the way they're *spoken*, not written — expand
+   abbreviations and initialisms ("regular expression" not "regex", "version
+   three" not "v3"), avoid bare symbols (`~`, `/`, `&`), and write numbers/units
+   as words when unsure. The TTS reads the literal text and ASR validates against
+   it, so written-only shorthand both mispronounces and skews WER.
 2. **Generate narration** — `scripts/generate_narration.py <storyboard.json>`.
    POSTs each scene to `/studio/tts` (with `ref_audio`/`ref_text` for cloning),
    ASR-validates it, and writes `narration/manifest.json` with per-segment
