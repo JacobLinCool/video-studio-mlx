@@ -36,7 +36,8 @@ ASR on slices of the finished file. Build everything so it can be checked this w
    as words when unsure. The TTS reads the literal text and ASR validates against
    it, so written-only shorthand both mispronounces and skews WER.
 2. **Generate narration** — `scripts/generate_narration.py <storyboard.json>`.
-   POSTs each scene to `/studio/tts` (with `ref_audio`/`ref_text` for cloning),
+   POSTs each scene to `/studio/tts`, cloning every scene from one locked voice
+   (the user's `ref_audio`, or a `voice` instruct it designs once — see below),
    ASR-validates it, and writes `narration/manifest.json` with per-segment
    `duration_s`, `wer`, and per-word `words`. (See `references/studio-api.md`.)
 3. **Record the target** — one clip per scene of the app/site (see Recording),
@@ -56,6 +57,13 @@ ASR on slices of the finished file. Build everything so it can be checked this w
 - A 3–15s reference wav (24 kHz mono) **plus its exact transcript** for cloning —
   confirm the transcript with `/asr` first (cloning quality depends on
   audio↔text alignment, not on a "recommended" length).
+- **One voice for the whole video.** Each scene is a separate `/studio/tts` call,
+  so the voice only stays consistent if every call clones one shared reference. If
+  the user supplies a reference, clone from it; otherwise set a `voice` design
+  instruct in the storyboard and `generate_narration.py` designs one clip up front
+  and clones every scene from it (cached, so re-runs keep the same voice). With
+  neither, each scene is synthesized independently and the timbre drifts between
+  scenes — avoid it for real videos.
 - ffmpeg with `avfoundation` (macOS capture), `zoompan`, `xfade`, `gblur`.
   `drawtext` is often missing (no libfreetype) — captions are rendered with Pillow.
 - For website targets: Playwright (or Puppeteer) for deterministic recording +
